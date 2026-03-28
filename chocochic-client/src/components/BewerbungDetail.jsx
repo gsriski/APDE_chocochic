@@ -10,25 +10,34 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { holeBewerbung, aktualisiereBewerbung, loescheBewerbung } from '../services/apiService';
+import { holeBewerbung, aktualisiereBewerbung, loescheBewerbung, holeStelle } from '../services/apiService';
 
 const BewerbungDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [bewerbung, setBewerbung] = useState(null);
+  const [stelleTitel, setStelleTitel] = useState('');
   const [neuerStatus, setNeuerStatus] = useState('');
   const [laedt, setLaedt] = useState(true);
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState('');
   const [erfolg, setErfolg] = useState('');
 
-  // Bewerbung laden
+  // Bewerbung und zugehoerige Stelle laden
   useEffect(() => {
     const ladeDaten = async () => {
       try {
         const daten = await holeBewerbung(id);
         setBewerbung(daten);
         setNeuerStatus(daten.status);
+
+        // Stellentitel laden
+        try {
+          const stelle = await holeStelle(daten.stelleId);
+          setStelleTitel(stelle.titel);
+        } catch {
+          setStelleTitel(daten.stelleId); // Fallback auf ID
+        }
       } catch (err) {
         setFehler(err.message);
       } finally {
@@ -124,7 +133,7 @@ const BewerbungDetail = () => {
               </div>
               <div className="row mb-2">
                 <div className="col-sm-4 text-muted">Stelle</div>
-                <div className="col-sm-8"><code>{bewerbung.stelleId}</code></div>
+                <div className="col-sm-8">{stelleTitel}</div>
               </div>
             </div>
           </div>

@@ -10,10 +10,11 @@
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { holeBewerbungen, loescheBewerbung } from '../services/apiService';
+import { holeBewerbungen, loescheBewerbung, holeStellen } from '../services/apiService';
 
 const BewerbungListe = () => {
   const [bewerbungen, setBewerbungen] = useState([]);
+  const [stellen, setStellen] = useState({});
   const [total, setTotal] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
   const [suchbegriff, setSuchbegriff] = useState('');
@@ -21,11 +22,17 @@ const BewerbungListe = () => {
   const [fehler, setFehler] = useState('');
   const navigate = useNavigate();
 
-  // Bewerbungen laden (bei Filter-Aenderung neu laden)
+  // Bewerbungen und Stellen laden
   useEffect(() => {
     const ladeDaten = async () => {
       setLaedt(true);
       try {
+        // Stellen laden und als Lookup-Map speichern (ID → Titel)
+        const stellenDaten = await holeStellen();
+        const stellenMap = {};
+        stellenDaten.forEach(s => { stellenMap[s.id] = s.titel; });
+        setStellen(stellenMap);
+
         const daten = await holeBewerbungen(statusFilter, 100, 0);
         setBewerbungen(daten.bewerbungen);
         setTotal(daten.total);
@@ -133,7 +140,7 @@ const BewerbungListe = () => {
                       <td>{b.vorname}</td>
                       <td>{b.nachname}</td>
                       <td>{b.email}</td>
-                      <td><code>{b.stelleId}</code></td>
+                      <td>{stellen[b.stelleId] || b.stelleId}</td>
                       <td>
                         <span className={`badge bg-${statusFarbe(b.status)}`}>
                           {statusLabel(b.status)}

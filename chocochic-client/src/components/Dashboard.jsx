@@ -13,19 +13,26 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { holeBewerbungen } from '../services/apiService';
+import { holeBewerbungen, holeStellen } from '../services/apiService';
 
 const Dashboard = () => {
   const { benutzer } = useAuth();
   const navigate = useNavigate();
   const [bewerbungen, setBewerbungen] = useState([]);
+  const [stellen, setStellen] = useState({});
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState('');
 
-  // Bewerbungen beim Laden der Seite abrufen
+  // Bewerbungen und Stellen beim Laden der Seite abrufen
   useEffect(() => {
     const ladeDaten = async () => {
       try {
+        // Stellen als Lookup-Map laden (ID → Titel)
+        const stellenDaten = await holeStellen();
+        const stellenMap = {};
+        stellenDaten.forEach(s => { stellenMap[s.id] = s.titel; });
+        setStellen(stellenMap);
+
         const daten = await holeBewerbungen('', 100, 0);
         setBewerbungen(daten.bewerbungen);
       } catch (err) {
@@ -133,7 +140,7 @@ const Dashboard = () => {
                   neueste.map(b => (
                     <tr key={b.id} onClick={() => navigate(`/bewerbung/${b.id}`)}>
                       <td>{b.vorname} {b.nachname}</td>
-                      <td>{b.stelleId}</td>
+                      <td>{stellen[b.stelleId] || b.stelleId}</td>
                       <td>{statusLabel(b.status)}</td>
                       <td>{new Date(b.erstelltAm).toLocaleDateString('de-CH')}</td>
                     </tr>
@@ -181,7 +188,7 @@ const Dashboard = () => {
               zuletztBearbeitet.map(b => (
                 <tr key={b.id} onClick={() => navigate(`/bewerbung/${b.id}`)}>
                   <td>{b.vorname} {b.nachname}</td>
-                  <td>{b.stelleId}</td>
+                  <td>{stellen[b.stelleId] || b.stelleId}</td>
                   <td>{statusLabel(b.status)}</td>
                   <td>{new Date(b.aktualisiertAm).toLocaleDateString('de-CH')}</td>
                 </tr>
