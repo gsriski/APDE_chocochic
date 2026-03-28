@@ -1,0 +1,438 @@
+{
+  "info": {
+    "name": "ChocoChic Personalgewinnungsplattform API",
+    "description": "Funktionale API-Tests gemaess der OpenAPI-Spezifikation aus Aufgabe 4.1.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1/bewerbungen", "type": "string" },
+    { "key": "jwt_token", "value": "", "type": "string" },
+    { "key": "api_key", "value": "partner-key-chocochic-2026", "type": "string" },
+    { "key": "bewerbung_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 – Auth: Login (JWT-Token erhalten)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "http://localhost:3000/api/v1/bewerbungen/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"benutzername\": \"hr-admin\",\n  \"passwort\": \"chocochic2026\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 – Login erfolgreich', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('JWT-Token vorhanden', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.token).to.be.a('string');",
+              "  pm.collectionVariables.set('jwt_token', json.token);",
+              "});",
+              "",
+              "pm.test('Benutzerrolle ist sachbearbeiter', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.benutzer.rolle).to.eql('sachbearbeiter');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 – POST: Neue Bewerbung erstellen (JWT)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stelleId\": \"stelle-001\",\n  \"vorname\": \"Anna\",\n  \"nachname\": \"Mueller\",\n  \"email\": \"anna.mueller@beispiel.ch\",\n  \"telefon\": \"+41 79 123 45 67\",\n  \"motivationsschreiben\": \"Ich bewerbe mich fuer die Stelle als Chocolatier.\",\n  \"linkedinProfilUrl\": \"https://linkedin.com/in/annamueller\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 – Bewerbung erstellt', function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test('Bewerbungs-ID vorhanden', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.id).to.be.a('string');",
+              "  pm.collectionVariables.set('bewerbung_id', json.id);",
+              "});",
+              "",
+              "pm.test('Status ist eingegangen', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.status).to.eql('eingegangen');",
+              "});",
+              "",
+              "pm.test('Pflichtfelder korrekt gespeichert', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.vorname).to.eql('Anna');",
+              "  pm.expect(json.nachname).to.eql('Mueller');",
+              "  pm.expect(json.email).to.include('anna.mueller');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 – POST: Bewerbung erstellen (API-Key / Partner)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-API-Key", "value": "{{api_key}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stelleId\": \"stelle-002\",\n  \"vorname\": \"Max\",\n  \"nachname\": \"Partner\",\n  \"email\": \"max@vermittlung.ch\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 201 – Partner kann Bewerbung einreichen', function () {",
+              "  pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 – POST: Validierungsfehler (Pflichtfelder fehlen)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"telefon\": \"+41 79 000 00 00\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400 – Validierungsfehler', function () {",
+              "  pm.response.to.have.status(400);",
+              "});",
+              "",
+              "pm.test('Fehlermeldung enthaelt Validierungsdetails', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.fehler).to.eql('Validierungsfehler');",
+              "  pm.expect(json.details).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 – GET: Alle Bewerbungen abrufen (JWT)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 – Liste erhalten', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Antwort enthaelt Bewerbungen-Array', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.bewerbungen).to.be.an('array');",
+              "  pm.expect(json.total).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 – GET: Bewerbungen filtern nach Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen?status=eingegangen&limit=5&offset=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 – Gefilterte Liste', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Alle Ergebnisse haben Status eingegangen', function () {",
+              "  var json = pm.response.json();",
+              "  json.bewerbungen.forEach(function(b) {",
+              "    pm.expect(b.status).to.eql('eingegangen');",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 – GET: Einzelne Bewerbung abrufen",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen/{{bewerbung_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 – Bewerbung gefunden', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Korrekte Bewerbungs-ID', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.id).to.eql(pm.collectionVariables.get('bewerbung_id'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 – GET: Bewerbung nicht gefunden (404)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen/000000000000000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 404 – Nicht gefunden', function () {",
+              "  pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 – PUT: Bewerbung aktualisieren (JWT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen/{{bewerbung_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in_pruefung\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 – Bewerbung aktualisiert', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Status wurde geaendert', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.status).to.eql('in_pruefung');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 – PUT: Partner darf nicht aktualisieren (403)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-API-Key", "value": "{{api_key}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen/{{bewerbung_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"angenommen\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403 – Zugriff verweigert fuer Partner', function () {",
+              "  pm.response.to.have.status(403);",
+              "});",
+              "",
+              "pm.test('Fehlermeldung korrekt', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.fehler).to.include('nur interne Benutzer');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 – DELETE: Partner darf nicht loeschen (403)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "X-API-Key", "value": "{{api_key}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen/{{bewerbung_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 403 – Zugriff verweigert fuer Partner', function () {",
+              "  pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 – DELETE: Bewerbung loeschen (JWT)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen/{{bewerbung_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 204 – Bewerbung geloescht', function () {",
+              "  pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 – GET: Geloeschte Bewerbung nicht mehr auffindbar",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen/{{bewerbung_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 404 – Bewerbung nach Loeschen nicht gefunden', function () {",
+              "  pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 – GET: Ohne Authentifizierung (401)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:3000/api/v1/bewerbungen"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401 – Nicht autorisiert', function () {",
+              "  pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test('Fehlermeldung weist auf fehlende Authentifizierung hin', function () {",
+              "  var json = pm.response.json();",
+              "  pm.expect(json.fehler).to.include('autorisiert');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 – GET: Ungueltiger API-Key (401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-API-Key", "value": "falscher-key" }
+        ],
+        "url": "http://localhost:3000/api/v1/bewerbungen"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 401 – Ungueltiger API-Key', function () {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
